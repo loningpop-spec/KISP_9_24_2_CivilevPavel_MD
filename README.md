@@ -239,15 +239,6 @@ import { StatusBar } from 'expo-status-bar';
 
 ---
 
-## Краткий итог
-
-| Глава | Главное |
-|-------|---------|
-| 5. Modal | `BottomSheet` + `RNHostView`, `FlatList` с эмодзи, state для видимости и выбранного эмодзи |
-| 6. Gestures | `GestureHandlerRootView`, `useTapGesture`, `usePanGesture`, `useSimultaneousGestures`, `useSharedValue`, `withSpring`, `clamp` |
-| 7. Screenshot | `captureRef` + `Asset.create` (нативно), `data-uri` + `<a download>` (веб), права `writeOnly` |
-| 8. Config | `StatusBar style="light"`, `icon.png`, `expo-splash-screen` с `backgroundColor: '#25292e'` |
-
 # Учебные ресурсы
 
 **Копировать страницу**
