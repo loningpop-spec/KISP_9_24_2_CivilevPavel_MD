@@ -83,60 +83,201 @@ EAS CLI используется для входа в вашу учетную з
 
 Модаль представляет контент над остальной частью приложения. В общем, модаль используются, чтобы привлечь внимание пользователя к критической информации или направить их на принятие мер. Нижний лист - это тип модала, который скользит вверх от нижней части экрана.
 
-# Создать модаль
-В этой главе мы создадим сборщик эмодзи с BottomSheet Компонент от Expo UI. На Android и iOS он отображает родной нижний лист платформы. В Интернете он отображает лист внизу страницы.
+# 5. Модальное окно 
 
-Объявить переменную состояния для отображения кнопок
+**Цель:** выбор эмодзи через bottom sheet и показ выбранного эмодзи как стикера на картинке.
 
-Прежде чем реализовать нижний лист, мы добавим три новые кнопки. Эти кнопки видны после того, как пользователь выбирает изображение из медиа-библиотеки или использует образ заполнителя. Одна из этих кнопок откроет сборщик смайликов.
+### Шаги
 
-В src/app/(tbs)/index.tsx :
+1. **Состояние `showAppOptions`** (boolean, по умолчанию `false`) — показывает/скрывает ряд кнопок опций после выбора фото. Ставится в `true` после `pickImageAsync()` или по кнопке «Use this photo».
+2. **Кнопки опций** — ряд из трёх кнопок (`optionsRow`, `flexDirection: 'row'`):
+   - `IconButton` Reset (сбрасывает `showAppOptions` в `false`);
+   - `CircleButton` с «+» (открывает emoji picker);
+   - `IconButton` Save (пока заглушка).
+3. **`IconButton`** принимает props: `icon` (`{ android, ios, web }`), `label`, `onPress`.
+   - Android: иконки `@expo/material-symbols/*.xml`
+   - iOS: имена SF Symbols
+   - Web: имена Material Symbols
+4. **`EmojiPicker`** — обёртка над `BottomSheet` из `@expo/ui`:
+   - props: `isVisible`, `onClose`, `children`;
+   - `isPresented` ← `isVisible`, `onDismiss` ← `onClose`, `snapPoints={['half']}`, `containerColor`;
+   - React Native views внутри оборачиваются в **`RNHostView`** (обратное `Host`: `Host` — нативное внутри RN, `RNHostView` — RN внутри нативного).
+5. **Состояние `isModalVisible`**, функции `onAddSticker()` (→ `true`) и `onModalClose()` (→ `false`).
+6. **`EmojiList`** — `FlatList` с `numColumns={3}` и `columnWrapperStyle`. Нажатие на эмодзи вызывает `onSelect(item)` и `onCloseModal()`.
+7. **Состояние `pickedEmoji`** (`ImageSource | undefined`). Если оно задано, рендерится `EmojiSticker`.
+8. **`EmojiSticker`** — props `imageSize`, `stickerSource` (пока позиционируется через `top: -350`, позже переделывается).
 
-1. Объявить переменную булева состояния, showAppOptions, чтобы показать или скрыть кнопки, которые открывают сборщик смайликов, наряду с несколькими другими вариантами. Когда экран приложения загружается, мы настроим его `false` Таким образом, опции не отображаются перед выбором изображения. Когда пользователь выбирает изображение или использует образ заполнителя, мы установим его `true`.
-2. Обновить `pickImageAsync()` функция для установления значения showAppOptions к true После того, как пользователь выбирает изображение.
-3. В onPress реквизит кнопки без темы, заменить `alert()` с функцией, которая устанавливает showAppOptions к `true`.
-
-# Добавить жесты
-**Жесты** - отличный способ обеспечить интуитивно понятный пользовательский опыт в приложении. Библиотека React Native Gesture Handler предоставляет встроенные нативные компоненты, которые могут обрабатывать жесты. Он распознает панорам, кран, вращение и другие жесты, используя нативную систему сенсорной обработки платформы. В этой главе мы добавим два разных жеста, используя эту библиотеку:
-
-    Двойное нажатие, чтобы масштабировать размер наклейки emoji и уменьшить шкалу при двойном постукивании снова.
-    Нажмите для перемещения наклейки emoji, чтобы пользователь мог разместить наклейку в любом месте изображения. Наклейка остается внутри изображения.
-
-Мы также будем использовать Реанимированную библиотеку для анимации между состояниями жестов. Шаблон по умолчанию уже включает обе библиотеки.
-
-Чтобы получить взаимодействие жестов для работы в приложении, мы вернемся <GestureHandlerRootView> от react-native-gesture-handler В корне приложения. Жесты распознаются только внутри этого взгляда. В src/app/_layout.tsx, оберните <Stack> с <GestureHandlerRootView>:
-
-```import { Stack } from 'expo-router';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-
-export default function RootLayout() {
-  return (
-    <GestureHandlerRootView>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      </Stack>
-    </GestureHandlerRootView>
-  );
-}
+```tsx
+<EmojiPicker isVisible={isModalVisible} onClose={onModalClose}>
+  <EmojiList onSelect={setPickedEmoji} onCloseModal={onModalClose} />
+</EmojiPicker>
 ```
 
-# Сделать скриншот
-В этой главе мы узнаем, как сделать снимок экрана с помощью сторонней библиотеки и сохранить его в медиатеке устройства. Мы будем использовать `react-native-view-shot` чтобы сделать скриншот и `expo-media-library` чтобы сохранить изображение в медиа-библиотеке устройства. Веб-браузеры не предоставляют приложениям доступ к медиа-библиотеке, поэтому в Интернете мы загрузим скриншот в виде файла изображения.
+---
 
-1. Установить библиотеки
-2. Подсказка для разрешений
-Приложение, которое требует конфиденциальной информации, такой как доступ к медиатеке устройства, должно получить разрешение на доступ или запретить доступ. The usePermissions() Крюк от expo-media-library возвращает разрешение permissionResponse и requestPermission() Способ запросить доступ. Наше приложение сохраняет только изображения в медиа-библиотеку, поэтому мы передадим writeOnly: true возможность запросить доступ к записи без доступа к чтению.
+## 6. Жесты
+**Библиотеки:** `react-native-gesture-handler` (жесты), `react-native-reanimated` (анимации). Обе уже есть в шаблоне.
 
-# Настройка панели состояния, экрана брызг и значка приложения
-В этой главе мы рассмотрим некоторые детали приложения, прежде чем развертывать наше приложение в магазине приложений, например, смешивать панель состояния, настраивать значок приложения и брызгать на экране.
+### Шаги
 
-## 1 Настройка строки состояния
-`expo-status-bar` библиотека предустановлена в каждом проекте, созданном с использованием `create-expo-app`. Эта библиотека предоставляет `StatusBar` компонент для настройки стиля стенд состояния приложения.
+1. **`GestureHandlerRootView`** оборачивает `<Stack>` в `src/app/_layout.tsx`. Жесты работают только внутри него (по умолчанию `flex: 1`).
+2. **Animated-компоненты:** `Animated.View` из Reanimated анимирует значения из `style`.
+3. **Позиционирование стикера** относительно картинки:
+   - `ImageViewer` и `EmojiSticker` оборачиваются общим `<View>`;
+   - у стикера `position: 'absolute'`, `top: 0`, `left: 0`.
+4. **Double tap** (увеличение/уменьшение):
+   - `useSharedValue(imageSize)` → `scaleImage`; читать через `.get()`, писать через `.set()` (рекомендация при включённом React Compiler вместо `.value`);
+   - `useTapGesture({ numberOfTaps: 2, onActivate })`;
+   - `useAnimatedStyle` + `withSpring` для плавной (пружинной) анимации `width`/`height`;
+   - `<GestureDetector gesture={...}>` оборачивает `Animated.View`.
+5. **Pan** (перетаскивание):
+   - `translateX`, `translateY` — shared values (старт `0`);
+   - `usePanGesture({ onUpdate })`, где `event.changeX` / `event.changeY` — смещение с прошлого события;
+   - `clamp(value, 0, IMAGE_SIZE - stickerSize)` держит стикер внутри картинки (картинка 320×440 по `image-viewer.tsx`);
+   - в `doubleTap` позиция тоже клампится после смены размера;
+   - `useSimultaneousGestures(drag, doubleTap)` — оба жеста одновременно;
+   - `transform: [{ translateX }, { translateY }]` в `stickerStyle`;
+   - `pointerEvents: 'none'` у `Image` — иначе на вебе браузер начинает свой drag и отменяет pan.
 
-## Всплеск экрана
+```tsx
+const gesture = useSimultaneousGestures(drag, doubleTap);
 
-Экран брызг виден до загрузки контента приложения. Он использует меньший образ, такой как значок приложения, который центрирован. Он скрывается, как только контент приложения готов к отображению.
+<GestureDetector gesture={gesture}>
+  <Animated.View style={[styles.sticker, stickerStyle]}>
+    <Image source={stickerSource} style={styles.image} />
+  </Animated.View>
+</GestureDetector>
+```
 
-The expo-splash-screen Плагин уже поставляется предустановленным в каждом созданном проекте create-expo-app. Эта библиотека предоставляет плагин конфигурирования для настройки экрана брызг.
+---
 
-В app.json, expo-splash-screen плагин уже настроен на использование значка приложения в качестве изображения экрана брызг (предоставлено в загружаемые активы) Его backgroundColor является синим по умолчанию Expo (#208AEF) Изменить его на #25292e, так что экран брызг имеет тот же темный фон, что и наше приложение и его значок:
+## Скриншот 
+
+**Библиотеки:**
+- `react-native-view-shot` — снимок `View` (`captureRef()`);
+- `html2canvas-pro` — используется view-shot на вебе;
+- `expo-media-library` — сохранение в галерею (только Android/iOS).
+
+```sh
+npx expo install react-native-view-shot html2canvas-pro expo-media-library
+```
+
+### Шаги
+
+1. **Разрешения:** `usePermissions({ writeOnly: true })` (нужна только запись). Если `!permissionResponse?.granted`, в `useEffect` вызывается `requestPermission()`.
+2. **Ref на нужный `View`:**
+   ```tsx
+   const imageRef = useRef<ComponentRef<typeof View>>(null);
+
+   <View ref={imageRef} collapsable={false}>
+     <ImageViewer ... />
+     {pickedEmoji && <EmojiSticker ... />}
+   </View>
+   ```
+   `collapsable={false}` — чтобы во view попали только фон и стикер.
+3. **Сохранение на Android/iOS:**
+   ```tsx
+   const localUri = await captureRef(imageRef, { height: 440, quality: 1 });
+   await Asset.create(localUri);
+   ```
+4. **Веб:** медиатеки нет, поэтому скачиваем файл. Ветвление по `Platform.OS === 'web'`:
+   ```tsx
+   const dataUrl = await captureRef(imageRef, {
+     format: 'jpg',
+     quality: 0.95,
+     result: 'data-uri',
+   });
+   const link = document.createElement('a');
+   link.download = 'sticker-smash.jpeg';
+   link.href = dataUrl;
+   link.click();
+   ```
+
+Другие библиотеки можно искать в [React Native Directory](https://reactnative.directory/).
+
+---
+
+## Конфигурация: status bar, иконка, splash screen
+
+### Status bar
+
+`expo-status-bar` уже установлен. В `src/app/_layout.tsx` внутри `GestureHandlerRootView` после `Stack`:
+
+```tsx
+import { StatusBar } from 'expo-status-bar';
+
+<StatusBar style="light" />
+```
+
+`light` — светлые иконки и текст на тёмном фоне.
+
+### Иконка приложения
+
+- Файл: `assets/images/icon.png` (1024×1024), путь задаётся в `app.json` → `"icon"`.
+- Platform-specific свойства приоритетнее `"icon"`:
+  - Android: `android.adaptiveIcon` (`android-icon-foreground/background/monochrome.png`);
+  - iOS: `ios.icon` (по умолчанию `assets/expo.icon`). Чтобы использовать свою `icon.png`, **удалите** блок `"ios": { "icon": "./assets/expo.icon" }` из `app.json`.
+- В Expo Go иконка не отображается, она видна только в собранном приложении.
+- При сборке для магазинов EAS сам сгенерирует оптимизированные иконки.
+
+### Splash screen
+
+Плагин `expo-splash-screen` уже настроен в `app.json`. Меняем цвет фона на цвет приложения:
+
+```json
+[
+  "expo-splash-screen",
+  {
+    "backgroundColor": "#25292e",
+    "image": "./assets/images/splash-icon.png",
+    "imageWidth": 76
+  }
+]
+```
+
+Протестировать splash нельзя в Expo Go и development build, нужен **preview** или **production** билд (EAS).
+
+---
+
+## Краткий итог
+
+| Глава | Главное |
+|-------|---------|
+| 5. Modal | `BottomSheet` + `RNHostView`, `FlatList` с эмодзи, state для видимости и выбранного эмодзи |
+| 6. Gestures | `GestureHandlerRootView`, `useTapGesture`, `usePanGesture`, `useSimultaneousGestures`, `useSharedValue`, `withSpring`, `clamp` |
+| 7. Screenshot | `captureRef` + `Asset.create` (нативно), `data-uri` + `<a download>` (веб), права `writeOnly` |
+| 8. Config | `StatusBar style="light"`, `icon.png`, `expo-splash-screen` с `backgroundColor: '#25292e'` |
+
+# Учебные ресурсы
+
+**Копировать страницу**
+
+Исследуйте подготовленный список ресурсов, чтобы узнать о Expo и React Native.
+
+Теперь, когда приложение сделано, давайте узнаем больше о технологиях, которые мы использовали для его создания.
+Создайте свой проект в приложение
+
+Чтобы начать создавать новое приложение на вашей машине, вы можете использовать npx `create-expo-app@latest` и Настройте свою среду разработки последовательно.
+Рекомендуемые ресурсы
+
+После того, как вы создали свой новый проект, вы можете узнать больше о различных инструментах и концепциях, которые помогут вам в вашем путешествии по разработке приложения:
+
+- Инструменты разработки: Справка инструментов Expo, которые помогут вам во время различных аспектов вашего путешествия по созданию приложений.
+- Разработка: Использование сборки разработки позволяет вам получить полный контроль над процессом сборки вашего приложения и тестировать ваше приложение на устройстве или симуляторе.
+- Обзор развития: Это обзор высокого уровня, в котором содержится подробная информация о ключевых концепциях разработки приложения с Expo и потоке петли развития ядра.
+- Expo Router : Мы прошли через основы Expo Router и реализовали навигатор вкладки. Смотрите его документацию, чтобы узнать больше о библиотеке.
+- Мы использовали прототипа Expo UI для создания нативных кнопок с Jetpack Compose на Android и SwiftUI на iOS. Мы также использовали его нижний лист, который работает на всех платформах. Посмотрите универсальные компоненты, Jetpack Compose и SwiftUI ссылки, чтобы узнать о других компонентах и модификаторах.
+- Значок приложения и экран брызг: Вы можете узнать больше о настройке значка приложения и руководства по брызгам экрана. Кроме того, проверьте ссылку на настройки приложения для свойств, которые вы можете настроить в файл app.json.
+- Распространение и представление приложений в магазины приложений: прочитайте эти ресурсы, чтобы узнать больше о том, как выпустить и отправить свое приложение в магазины приложений, как только оно будет готово к отправке.
+- DebuggingОтладка: иногда что-то идет не так, и когда они это делают, вы можете использовать инструменты отладки, чтобы найти и исправить ошибки.
+
+**React**  
+Мы использовали компоненты React и API. Наличие твердого понимания React имеет важное значение для использования Expo для создания вашего приложения. Мы рекомендуем прочитать раздел «Быстрый старт» документации React и раздел «Крючки».
+
+**React Native**
+При разработке учебного приложения мы широко использовали React Native. Вы можете начать с руководства по основам React Native, чтобы узнать больше. Кроме того, проверьте следующие документы:
+
+- Просмотр API Reference
+- Текст API ссылка
+- Платформа специфический код
+- Представление данных в списке
