@@ -82,6 +82,195 @@ EAS CLI используется для входа в вашу учетную з
 **CLI** — это автономный инструмент, который загружает исполняемый файл Expo Go для платформы и конкретной версии SDK или выводит его URL-адрес для загрузки. Укажите версию SDK `expo-go` , чтобы зафиксировать конкретный релиз, или опустите её для последнего релиза, а также укажите платформу для загрузки нужного исполняемого файла.
 
 Модаль представляет контент над остальной частью приложения. В общем, модаль используются, чтобы привлечь внимание пользователя к критической информации или направить их на принятие мер. Нижний лист - это тип модала, который скользит вверх от нижней части экрана.
+# 1. Создание первого приложения (Create your first app)
+
+### Требования
+- Expo Go на физическом устройстве (на iOS ещё нужен бесплатный Expo-аккаунт, вход в него и в Expo CLI, и в Expo Go);
+- Node.js (LTS);
+- редактор кода (например, VS Code);
+- терминал (macOS, Linux или Windows с PowerShell и WSL2);
+- знакомство с TypeScript и React.
+
+### Шаги
+
+1. **Создать проект:**
+   ```sh
+   npx create-expo-app@latest StickerSmash
+   # выбрать: Latest (SDK 58)
+   cd StickerSmash
+   ```
+   Шаблон по умолчанию включает пакет `expo`, Expo CLI, Expo Router (tab-навигация), Expo UI, настроенные платформы (Android, iOS, web) и TypeScript.
+
+2. **Скачать ассеты** (zip по ссылке из туториала) и заменить файлы в `assets/images`.
+
+3. **Очистить шаблон:**
+   ```sh
+   npm run reset-project
+   ```
+   Скрипт спросит, переносить ли старые файлы в папку `example` (Enter, чтобы перенести). Остаются `src/app/index.tsx` и `src/app/_layout.tsx`. Папку `example` можно удалить; повторно скрипт не запускается, так как сам переезжает в `example`.
+
+4. **Запустить dev-сервер:**
+   ```sh
+   npx expo start
+   ```
+   - сканировать QR-код: на Android через Expo Go → Scan QR, на iOS обычной камерой;
+   - нажать `w` в терминале, чтобы открыть веб-версию;
+   - на iOS при ошибке входа: `npx expo login` и тот же аккаунт в Expo Go.
+
+5. **Отредактировать `src/app/index.tsx`:**
+   ```tsx
+   import { Text, View, StyleSheet } from 'react-native';
+
+   export default function Index() {
+     return (
+       <View style={styles.container}>
+         <Text style={styles.text}>Home screen</Text>
+       </View>
+     );
+   }
+
+   const styles = StyleSheet.create({
+     container: {
+       flex: 1,
+       backgroundColor: '#25292e',
+       alignItems: 'center',
+       justifyContent: 'center',
+     },
+     text: { color: '#fff' },
+   });
+   ```
+
+### Важное
+- Стили в React Native задаются JS-объектами (не CSS), но свойства похожи на веб.
+- Форматы цветов те же, что на вебе: hex, `rgba`, `hsl`, именованные.
+- Изменения применяются сразу (Fast Refresh).
+- **Иконка шестерёнки** (Tools button) — плавающая кнопка для Developer menu, только в разработке. Скрыть: открыть Developer menu (встряхнуть устройство или нажать `m` в терминале) → отключить Tools button.
+
+---
+
+## 2. Навигация (Add navigation)
+
+### Основы Expo Router (file-based routing)
+- **Папка `app`** (`src/app`): содержит только маршруты и layouts. Каждый файл = экран в приложении и страница на вебе.
+- **Root layout:** `src/app/_layout.tsx`, общий UI (заголовки, таб-бары).
+- **`index.tsx`** совпадает с родительской папкой и не добавляет сегмент пути (`src/app/index.tsx` → `/`).
+- Файл маршрута экспортирует React-компонент по умолчанию (`.js`, `.jsx`, `.ts`, `.tsx`).
+- Структура навигации едина для Android, iOS и web.
+
+### Добавление экрана в стек
+Файл `src/app/about.tsx` создаёт маршрут `/about`. Регистрация и заголовки в root layout:
+
+```tsx
+import { Stack } from 'expo-router';
+
+export default function RootLayout() {
+  return (
+    <Stack>
+      <Stack.Screen name="index" options={{ title: 'Home' }} />
+      <Stack.Screen name="about" options={{ title: 'About' }} />
+    </Stack>
+  );
+}
+```
+
+**Stack** — основа навигации между экранами: на Android новый экран выезжает поверх текущего, на iOS справа.
+
+### Переход между экранами
+Компонент `Link` из `expo-router` с пропом `href` (принимает те же props, что и `<Text>`):
+
+```tsx
+import { Link } from 'expo-router';
+
+<Link href="/about" style={styles.button}>Go to About screen</Link>
+```
+
+### Маршрут not-found
+Файл `src/app/+not-found.tsx` заменяет стандартный экран для несуществующих маршрутов. Заголовок задаётся через `<Stack.Screen options={{ title: 'Oops! Not Found' }} />`, возврат домой через `<Link href="/">`. Проверить на вебе: `http://localhost:8081/123`.
+
+### Нижние табы
+1. Создать папку `src/app/(tabs)`: скобки в имени — группа маршрутов, которая не добавляет сегмент в URL.
+2. Добавить `(tabs)/_layout.tsx` — layout табов, отдельный от root layout.
+3. Перенести `index.tsx` и `about.tsx` в `(tabs)`.
+
+Итоговая структура:
+
+```
+src/app/
+  _layout.tsx        # Root layout (Stack)
+  +not-found.tsx     # любой 404
+  (tabs)/
+    _layout.tsx      # Tab layout
+    index.tsx        # /
+    about.tsx        # /about
+```
+
+Root layout: `(tabs)` без заголовка, чтобы `+not-found` отображался поверх вложенных навигаторов:
+
+```tsx
+<Stack>
+  <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+</Stack>
+```
+
+Tab layout через **NativeTabs** (нативный таб-бар на Android и iOS):
+
+```tsx
+import { NativeTabs } from 'expo-router/native-tabs';
+
+export default function TabLayout() {
+  return (
+    <NativeTabs>
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="about">
+        <NativeTabs.Trigger.Label>About</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+    </NativeTabs>
+  );
+}
+```
+
+Нюансы: native tabs не добавляют header; на вебе табы отображаются списком подписей вверху страницы. Ошибка гидрации в консоли браузера — известная проблема Expo Router с server rendering ([expo/expo#52249](https://github.com/expo/expo/issues/52249)), на работу табов не влияет.
+
+### Внешний вид таб-бара
+
+```tsx
+<NativeTabs
+  tintColor="#ffd33d"
+  backgroundColor="#25292e"
+  indicatorColor="rgba(255, 211, 61, 0.2)"
+  rippleColor="rgba(255, 211, 61, 0.3)"
+>
+  <NativeTabs.Trigger name="index">
+    <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+    <NativeTabs.Trigger.Icon
+      sf={{ default: 'house', selected: 'house.fill' }}
+      md="home"
+    />
+  </NativeTabs.Trigger>
+  <NativeTabs.Trigger name="about">
+    <NativeTabs.Trigger.Label>About</NativeTabs.Trigger.Label>
+    <NativeTabs.Trigger.Icon
+      sf={{ default: 'info.circle', selected: 'info.circle.fill' }}
+      md="info"
+    />
+  </NativeTabs.Trigger>
+</NativeTabs>
+```
+
+| Prop | Что делает |
+|------|-----------|
+| `Icon` `md` | имя Material Symbols (Android) |
+| `Icon` `sf` | имя SF Symbols (iOS); объект `default` / `selected` для неактивного и активного состояния |
+| `tintColor` | цвет иконки и подписи активного таба |
+| `backgroundColor` | фон таб-бара (Android и web; на iOS 26+ не действует, там Liquid Glass) |
+| `indicatorColor` | индикатор за активным табом (Android), фон активного таба (web) |
+| `rippleColor` | эффект ряби при нажатии (Android) |
+
+Иконки ставить отдельно не нужно: на Android их даёт `expo-symbols` из шаблона, на iOS SF Symbols встроены в систему, на вебе показываются только подписи.
+
+---
 
 # 5. Модальное окно 
 
